@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "title": "MindMap Studio · AI 协作产品蓝图",
+  "theme": "orca-adaptive",
+  "layout": "balanced",
+  "updatedAt": "2026-12-22T01:20:00.000Z",
+  "root": {
+    "id": "root",
+    "text": "MindMap Studio · AI 协作产品蓝图",
+    "icon": "🧠",
+    "note": "Open this file in Orca to explore layouts, themes, keyboard shortcuts, AI Collaborate, and .xmind export.",
+    "children": [
+      {
+        "id": "b-canvas",
+        "text": "交互式画布体验",
+        "icon": "🎨",
+        "color": "#3b82f6",
+        "tags": ["UX", "Core"],
+        "children": [
+          {
+            "id": "b-canvas-1",
+            "text": "3 种经典布局自由切换",
+            "note": "Balanced Mind Map / Logical Tree / Top-Down Org Chart",
+            "children": []
+          },
+          {
+            "id": "b-canvas-2",
+            "text": "5 套高质感内置主题",
+            "note": "含 Orca Adaptive 原生亮暗适配、Executive Minimal、Tech Blueprint、Editorial Paper、Neon Dark",
+            "children": []
+          },
+          {
+            "id": "b-canvas-3",
+            "text": "键盘优先 + 拖拽重组",
+            "note": "Tab 添加子节点，Enter 添加兄弟节点，双击原地编辑，拖拽至节点上/中/下实现重排与迁移",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "b-ai",
+        "text": "人机协同 & 一键美化",
+        "icon": "✨",
+        "color": "#8b5cf6",
+        "tags": ["Orca Agent", "Zero API Key"],
+        "children": [
+          {
+            "id": "b-ai-1",
+            "text": "AI 扩写分支 / 查漏补缺 / 精简提炼",
+            "note": "直接调度当前工作区的 Orca Agent（Claude / Codex / Antigravity / Gemini），零额外配置",
+            "children": []
+          },
+          {
+            "id": "b-ai-2",
+            "text": "AI 一键美化加工",
+            "note": "自动匹配最佳主题与布局，协调分支色彩，提炼标题并将细节沉淀到 Note",
+            "children": []
+          },
+          {
+            "id": "b-ai-3",
+            "text": "本地即时美化（零等待）",
+            "note": "确定性语义配色 + 图标匹配 + 文案清洗，支持 Cmd/Ctrl+Z 一键撤销",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "b-sync",
+        "text": "双向实时同步协议",
+        "icon": "⚙️",
+        "color": "#10b981",
+        "tags": ["JSON", "Git-Friendly"],
+        "children": [
+          {
+            "id": "b-sync-1",
+            "text": "Canonical *.mindmap.json 格式",
+            "note": "稳定节点 ID，Git Diff 友好，便于人类与 AI 共同维护",
+            "children": []
+          },
+          {
+            "id": "b-sync-2",
+            "text": "基于节点 ID 的三方冲突合并",
+            "note": "AI 修改文件时保留画布视角缩放，并高亮脉动提示新增/更新节点",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "b-export",
+        "text": "多格式生态导出",
+        "icon": "📦",
+        "color": "#f59e0b",
+        "tags": ["XMind", "Interoperability"],
+        "children": [
+          {
+            "id": "b-export-1",
+            "text": "原生 .xmind ZIP 导出",
+            "note": "零外部依赖纯 JS ZIP 生成器，兼容 XMind Zen / XMind 2020+",
+            "children": []
+          },
+          {
+            "id": "b-export-2",
+            "text": "FreeMind (.mm) & Markdown (.md)",
+            "note": "支持导入与导出 Markdown 大纲，无缝对接 Obsidian 与 Markmap",
+            "children": []
+          },
+          {
+            "id": "b-export-3",
+            "text": "SVG 矢量 & 2× 高清 PNG",
+            "note": "独立解析颜色与字体，可直接导入 Figma / Illustrator / 演示文稿",
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}

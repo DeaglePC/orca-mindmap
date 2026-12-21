@@ -1,0 +1,15 @@
+{
+  "extends": "./.orca/types/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "editor/**/*.ts",
+    "tests/**/*.ts",
+    ".orca/types/**/*.d.ts"
+  ]
+}

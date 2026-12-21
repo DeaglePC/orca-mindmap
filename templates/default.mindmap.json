@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "title": "Untitled Mind Map",
+  "theme": "orca-adaptive",
+  "layout": "balanced",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "root": {
+    "id": "root",
+    "text": "Central Topic",
+    "icon": "✨",
+    "children": [
+      {
+        "id": "n-goals",
+        "text": "Core Goals",
+        "color": "#3b82f6",
+        "icon": "🎯",
+        "children": [
+          {
+            "id": "n-goals-1",
+            "text": "Define key outcome",
+            "children": []
+          },
+          {
+            "id": "n-goals-2",
+            "text": "Identify success metrics",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "n-plan",
+        "text": "Action Plan",
+        "color": "#10b981",
+        "icon": "🚀",
+        "children": [
+          {
+            "id": "n-plan-1",
+            "text": "Next concrete step",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "n-risks",
+        "text": "Open Questions",
+        "color": "#f59e0b",
+        "icon": "💡",
+        "children": [
+          {
+            "id": "n-risks-1",
+            "text": "Key assumption to validate",
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}

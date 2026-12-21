@@ -1,0 +1,128 @@
+{
+  "$schema": "https://orca.stably.ai/schemas/orca-plugin.v2.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "mindmap-studio",
+  "name": "MindMap Studio",
+  "version": "0.1.0",
+  "description": "Interactive mind mapping studio with native Orca AI collaboration, one-click beautify, 3 layouts, 5 themes, and native .xmind / FreeMind / Markdown / SVG / PNG export.",
+  "author": {
+    "name": "Patrick Du",
+    "url": "https://github.com/DeaglePC"
+  },
+  "repository": "https://github.com/DeaglePC/orca-mindmap",
+  "homepage": "https://github.com/DeaglePC/orca-mindmap",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "MindMap Studio interactive mind map editor with AI collaboration toolbar and multi-format export"
+  },
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "agent:launch" },
+    { "kind": "settings:own" },
+    { "kind": "notifications:show" }
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "id": "mindmap-editor",
+        "title": "MindMap Studio",
+        "extensions": [".mindmap.json"],
+        "entry": "editor/index.html",
+        "priority": "default",
+        "contentKind": "text",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "new-mindmap",
+        "title": "Mind Map",
+        "extension": ".mindmap.json",
+        "template": "templates/default.mindmap.json"
+      }
+    ],
+    "commands": [
+      {
+        "id": "mindmap.new",
+        "title": "MindMap Studio: New Mind Map",
+        "when": "workspace"
+      },
+      {
+        "id": "mindmap.importMarkdown",
+        "title": "MindMap Studio: Import Markdown as Mind Map",
+        "when": "workspace"
+      }
+    ],
+    "settings": [
+      {
+        "key": "preferredAgent",
+        "title": "Preferred AI Agent",
+        "description": "Orca coding agent launched for AI Expand, Critique, Copy Tightening, and One-Click Beautify.",
+        "type": "string",
+        "default": "claude",
+        "enum": ["claude", "codex", "antigravity", "gemini", "opencode", "cursor", "copilot"],
+        "enumLabels": [
+          "Claude Code",
+          "Codex",
+          "Antigravity",
+          "Gemini CLI",
+          "OpenCode",
+          "Cursor Agent",
+          "GitHub Copilot"
+        ]
+      },
+      {
+        "key": "defaultTheme",
+        "title": "Default Theme",
+        "description": "Default visual theme applied to newly created mind maps.",
+        "type": "string",
+        "default": "orca-adaptive",
+        "enum": [
+          "orca-adaptive",
+          "executive-minimal",
+          "tech-blueprint",
+          "editorial-paper",
+          "neon-dark"
+        ],
+        "enumLabels": [
+          "Orca Adaptive (Light & Dark)",
+          "Executive Minimal",
+          "Tech Blueprint",
+          "Editorial Paper",
+          "Neon Dark Studio"
+        ]
+      },
+      {
+        "key": "defaultLayout",
+        "title": "Default Layout",
+        "description": "Default graph layout for newly created mind maps.",
+        "type": "string",
+        "default": "balanced",
+        "enum": ["balanced", "logical-right", "org-down"],
+        "enumLabels": [
+          "Balanced Mind Map",
+          "Logical Tree (Left to Right)",
+          "Top-Down Org / Architecture"
+        ]
+      },
+      {
+        "key": "defaultLanguage",
+        "title": "Default AI Language",
+        "description": "Language used when instructing the Orca AI agent to expand or refine mind maps.",
+        "type": "string",
+        "default": "zh-CN",
+        "enum": ["zh-CN", "en"],
+        "enumLabels": ["中文 (简体)", "English"]
+      }
+    ]
+  }
+}

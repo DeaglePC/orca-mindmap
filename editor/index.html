@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MindMap Studio</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="mm-app" data-theme="orca-adaptive">
+      <header class="mm-toolbar" role="toolbar" aria-label="MindMap Studio Controls">
+        <div class="mm-toolbar-group">
+          <button id="btn-undo" class="mm-btn mm-icon-btn" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          </button>
+          <button id="btn-redo" class="mm-btn mm-icon-btn" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+          </button>
+          <span class="mm-divider"></span>
+          <label class="mm-select-wrap" title="Layout">
+            <span class="mm-sr-only">Layout</span>
+            <select id="select-layout" class="mm-select" aria-label="Layout">
+              <option value="balanced">Balanced Map</option>
+              <option value="logical-right">Logical Tree</option>
+              <option value="org-down">Org Chart</option>
+            </select>
+          </label>
+          <label class="mm-select-wrap" title="Theme">
+            <span class="mm-sr-only">Theme</span>
+            <select id="select-theme" class="mm-select" aria-label="Theme">
+              <option value="orca-adaptive">Orca Adaptive</option>
+              <option value="executive-minimal">Executive Minimal</option>
+              <option value="tech-blueprint">Tech Blueprint</option>
+              <option value="editorial-paper">Editorial Paper</option>
+              <option value="neon-dark">Neon Dark</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="mm-toolbar-group mm-search-group">
+          <div class="mm-search-box">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="input-search" type="text" placeholder="Search nodes (Cmd/Ctrl+F)" autocomplete="off" />
+            <span id="search-count" class="mm-search-count" hidden></span>
+            <button id="btn-search-clear" class="mm-search-clear" title="Clear search" hidden>&times;</button>
+          </div>
+        </div>
+
+        <div class="mm-toolbar-group">
+          <div class="mm-popover-anchor">
+            <button id="btn-ai-menu" class="mm-btn mm-btn-ai" title="AI Collaborate & One-Click Beautify">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 19l-1.9-6.4L4 10.7l6.1-1.9z"/></svg>
+              <span>AI Collaborate</span>
+            </button>
+            <div id="popover-ai" class="mm-popover mm-popover-ai" hidden>
+              <div class="mm-popover-header">
+                <div>
+                  <div class="mm-popover-title">Human + AI Collaboration</div>
+                  <div id="ai-target-label" class="mm-popover-sub">Target: Selected node</div>
+                </div>
+                <span id="ai-agent-pill" class="mm-pill">Orca Agent</span>
+              </div>
+
+              <div class="mm-ai-actions">
+                <button class="mm-ai-action" data-ai-action="expand">
+                  <span class="mm-ai-icon">🌱</span>
+                  <span>
+                    <strong>AI Expand Branch 扩写分支</strong>
+                    <small>Generate 3–6 concrete child ideas under selected node</small>
+                  </span>
+                </button>
+                <button class="mm-ai-action" data-ai-action="critique">
+                  <span class="mm-ai-icon">🔍</span>
+                  <span>
+                    <strong>AI Deepen &amp; Critique 查漏补缺</strong>
+                    <small>Add missing angles, risks, counterarguments &amp; examples</small>
+                  </span>
+                </button>
+                <button class="mm-ai-action" data-ai-action="tighten">
+                  <span class="mm-ai-icon">✂️</span>
+                  <span>
+                    <strong>AI Tighten Copy 精简提炼</strong>
+                    <small>Make headings crisp and move detail into node notes</small>
+                  </span>
+                </button>
+                <button class="mm-ai-action mm-ai-action-highlight" data-ai-action="beautify">
+                  <span class="mm-ai-icon">✨</span>
+                  <span>
+                    <strong>AI One-Click Beautify 一键美化加工</strong>
+                    <small>Pick best theme &amp; layout, harmonize colors, icons, tags &amp; copy</small>
+                  </span>
+                </button>
+              </div>
+
+              <div class="mm-ai-custom">
+                <label for="input-ai-custom" class="mm-field-label">Custom AI Instruction 自定义指令</label>
+                <div class="mm-ai-custom-row">
+                  <input id="input-ai-custom" type="text" placeholder="e.g. Add KPI metrics for each quarter..." />
+                  <button id="btn-ai-custom-run" class="mm-btn mm-btn-primary">Run</button>
+                </div>
+              </div>
+
+              <div class="mm-ai-footer">
+                <button id="btn-local-beautify" class="mm-btn mm-btn-subtle mm-btn-full">
+                  <span>⚡ Local Instant Beautify 本地即时美化 (Zero Wait)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-import-md" class="mm-btn" title="Import Markdown Outline">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Import MD</span>
+          </button>
+
+          <div class="mm-popover-anchor">
+            <button id="btn-export-menu" class="mm-btn" title="Export Mind Map">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export</span>
+            </button>
+            <div id="popover-export" class="mm-popover mm-popover-export" hidden>
+              <div class="mm-popover-title">Export Mind Map</div>
+              <button class="mm-export-item" data-export-format="xmind">
+                <strong>XMind Workbook (.xmind)</strong>
+                <small>Native XMind Zen / 2020+ ZIP package</small>
+              </button>
+              <button class="mm-export-item" data-export-format="mm">
+                <strong>FreeMind XML (.mm)</strong>
+                <small>Standard XML with notes, colors &amp; folds</small>
+              </button>
+              <button class="mm-export-item" data-export-format="md">
+                <strong>Markdown Outline (.md)</strong>
+                <small>Compatible with XMind, Markmap &amp; Obsidian</small>
+              </button>
+              <button class="mm-export-item" data-export-format="svg">
+                <strong>Standalone Vector (.svg)</strong>
+                <small>Crisp vector for Figma, Illustrator &amp; web</small>
+              </button>
+              <button class="mm-export-item" data-export-format="png">
+                <strong>High-DPI Image (.png)</strong>
+                <small>2× crisp raster image</small>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-toggle-inspector" class="mm-btn mm-icon-btn" title="Toggle Node Inspector" aria-label="Toggle Inspector">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="mm-workspace">
+        <section id="canvas-viewport" class="mm-viewport" tabindex="0" aria-label="Mind Map Canvas">
+          <div id="canvas-stage" class="mm-stage">
+            <svg id="edges-svg" class="mm-edges-svg" overflow="visible"></svg>
+            <div id="nodes-layer" class="mm-nodes-layer"></div>
+          </div>
+
+          <div class="mm-zoom-bar">
+            <button id="btn-zoom-out" class="mm-zoom-btn" title="Zoom Out (-)">−</button>
+            <button id="btn-zoom-reset" class="mm-zoom-readout" title="Reset Zoom (100%)">100%</button>
+            <button id="btn-zoom-in" class="mm-zoom-btn" title="Zoom In (+)">+</button>
+            <span class="mm-divider-mini"></span>
+            <button id="btn-fit" class="mm-zoom-btn" title="Fit to View (Cmd/Ctrl+0)">Fit</button>
+            <button id="btn-focus" class="mm-zoom-btn" title="Focus Selected Node">Focus</button>
+          </div>
+
+          <div id="status-bar" class="mm-status-pill">
+            <span id="status-nodes">0 nodes</span>
+            <span>·</span>
+            <span id="status-sync">Synced</span>
+          </div>
+        </section>
+
+        <aside id="inspector" class="mm-inspector" aria-label="Node Inspector">
+          <div class="mm-inspector-header">
+            <span class="mm-inspector-title">Node Inspector</span>
+            <span id="inspector-node-id" class="mm-mono-badge">root</span>
+          </div>
+
+          <div class="mm-inspector-body">
+            <div class="mm-field">
+              <label for="insp-text" class="mm-field-label">Topic Label</label>
+              <input id="insp-text" type="text" class="mm-input" placeholder="Node title..." />
+            </div>
+
+            <div class="mm-field">
+              <div class="mm-field-label-row">
+                <label for="insp-icon" class="mm-field-label">Icon / Emoji</label>
+                <button id="btn-clear-icon" class="mm-link-btn">Clear</button>
+              </div>
+              <input id="insp-icon" type="text" class="mm-input" placeholder="Emoji e.g. 🎯" maxlength="8" />
+              <div id="icon-picker" class="mm-icon-grid"></div>
+            </div>
+
+            <div class="mm-field">
+              <div class="mm-field-label-row">
+                <label class="mm-field-label">Branch Color</label>
+                <button id="btn-clear-color" class="mm-link-btn">Auto</button>
+              </div>
+              <div id="color-picker" class="mm-color-grid"></div>
+            </div>
+
+            <div class="mm-field">
+              <label for="insp-tags" class="mm-field-label">Tags (comma separated)</label>
+              <input id="insp-tags" type="text" class="mm-input" placeholder="priority, q1, design" />
+            </div>
+
+            <div class="mm-field">
+              <label for="insp-note" class="mm-field-label">Note</label>
+              <textarea id="insp-note" class="mm-textarea" rows="4" placeholder="Supporting details, links, or AI context..."></textarea>
+            </div>
+
+            <div class="mm-field">
+              <div class="mm-field-label">Quick Actions</div>
+              <div class="mm-quick-grid">
+                <button id="act-add-child" class="mm-btn mm-btn-sm">+ Child <kbd>Tab</kbd></button>
+                <button id="act-add-sibling" class="mm-btn mm-btn-sm">+ Sibling <kbd>↵</kbd></button>
+                <button id="act-move-up" class="mm-btn mm-btn-sm">Move Up <kbd>⌥↑</kbd></button>
+                <button id="act-move-down" class="mm-btn mm-btn-sm">Move Down <kbd>⌥↓</kbd></button>
+                <button id="act-toggle-collapse" class="mm-btn mm-btn-sm">Fold <kbd>Space</kbd></button>
+                <button id="act-delete" class="mm-btn mm-btn-sm mm-btn-danger">Delete <kbd>⌫</kbd></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mm-inspector-footer">
+            <div>Double-click node to edit · Drag node onto another to reparent</div>
+          </div>
+        </aside>
+      </main>
+
+      <div id="modal-markdown" class="mm-modal-backdrop" hidden>
+        <div class="mm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-md-title">
+          <div class="mm-modal-header">
+            <h2 id="modal-md-title">Import Markdown Outline</h2>
+            <button id="btn-md-close" class="mm-btn mm-icon-btn" aria-label="Close">&times;</button>
+          </div>
+          <p class="mm-modal-desc">
+            Paste Markdown headings (<code>#</code>, <code>##</code>), bullet lists (<code>-</code>), and blockquote notes (<code>&gt;</code>) to convert directly into mind map branches.
+          </p>
+          <textarea
+            id="textarea-md-import"
+            class="mm-textarea mm-md-textarea"
+            rows="10"
+            placeholder="# Product Launch&#10;## Research&#10;- Competitor benchmarks&#10;- User interviews&#10;## Execution&#10;- Beta rollout #priority"
+          ></textarea>
+          <div class="mm-modal-actions">
+            <button id="btn-md-cancel" class="mm-btn">Cancel</button>
+            <button id="btn-md-append" class="mm-btn">Append to Selected Node</button>
+            <button id="btn-md-replace" class="mm-btn mm-btn-primary">Replace Entire Map</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast-container" class="mm-toast-container" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
