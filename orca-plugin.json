@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "mindmap-studio",
   "name": "MindMap Studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Interactive mind mapping studio with native Orca AI collaboration, one-click beautify, 3 layouts, 5 themes, and native .xmind / FreeMind / Markdown / SVG / PNG export.",
   "author": {
     "name": "Patrick Du",

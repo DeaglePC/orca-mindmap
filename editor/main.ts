@@ -27,6 +27,7 @@ import {
   type MindMapDocument
 } from '../src/core/schema.ts'
 import { COLOR_SWATCHES, getThemeCssVars, resolveThemePalette } from '../src/core/themes.ts'
+import { createOverlayController } from './overlays.ts'
 import { startMindMapSync, type MindMapSyncController } from './sync.ts'
 
 const QUICK_ICONS = ['🎯', '🚀', '💡', '✨', '⚙️', '🎨', '📊', '⚠️', '🛡️', '👥', '📦', '🧠', '📌', '✅']
@@ -604,31 +605,18 @@ async function main(): Promise<void> {
     { passive: false }
   )
 
-  // Popover toggles
+  // Popover & modal overlay controller (hidden by default, mutual exclusion, outside click/mousedown & Escape)
+  const overlays = createOverlayController({
+    popovers: [
+      { id: 'ai', trigger: btnAiMenu, popover: popoverAi },
+      { id: 'export', trigger: btnExportMenu, popover: popoverExport }
+    ],
+    modals: [{ id: 'markdown', backdrop: modalMarkdown }]
+  })
+
   function closePopovers(): void {
-    popoverAi.hidden = true
-    popoverExport.hidden = true
+    overlays.closePopovers()
   }
-
-  btnAiMenu.addEventListener('click', (ev) => {
-    ev.stopPropagation()
-    const willOpen = popoverAi.hidden
-    closePopovers()
-    popoverAi.hidden = !willOpen
-  })
-
-  btnExportMenu.addEventListener('click', (ev) => {
-    ev.stopPropagation()
-    const willOpen = popoverExport.hidden
-    closePopovers()
-    popoverExport.hidden = !willOpen
-  })
-
-  document.addEventListener('click', (ev) => {
-    const target = ev.target as Node
-    if (!popoverAi.contains(target) && target !== btnAiMenu) popoverAi.hidden = true
-    if (!popoverExport.contains(target) && target !== btnExportMenu) popoverExport.hidden = true
-  })
 
   // Undo / Redo
   function handleUndo(): void {
@@ -765,7 +753,8 @@ async function main(): Promise<void> {
   actDelete.addEventListener('click', triggerDelete)
 
   btnToggleInspector.addEventListener('click', () => {
-    inspectorEl.classList.toggle('is-hidden')
+    const isHidden = inspectorEl.classList.toggle('is-hidden')
+    btnToggleInspector.setAttribute('aria-pressed', String(!isHidden))
   })
 
   // Zoom controls
@@ -848,12 +837,12 @@ async function main(): Promise<void> {
 
   // Markdown Import modal
   const closeMdModal = (): void => {
-    modalMarkdown.hidden = true
+    overlays.closeModal('markdown')
   }
 
-  btnImportMd.addEventListener('click', () => {
-    closePopovers()
-    modalMarkdown.hidden = false
+  btnImportMd.addEventListener('click', (ev) => {
+    ev.stopPropagation()
+    overlays.openModal('markdown')
     textareaMdImport.focus()
   })
   btnMdClose.addEventListener('click', closeMdModal)
@@ -988,6 +977,12 @@ async function main(): Promise<void> {
       return
     }
 
+    if (ev.key === 'Escape' && !editingNodeId && overlays.handleEscape()) {
+      ev.preventDefault()
+      viewportEl.focus()
+      return
+    }
+
     if (isTextField || editingNodeId) return
 
     if (ev.key === 'Tab') {
@@ -1018,8 +1013,7 @@ async function main(): Promise<void> {
       const next = reorderSiblingNode(history.value, selectedId, 'down')
       if (next) commitDocument(next, selectedId)
     } else if (ev.key === 'Escape') {
-      closePopovers()
-      closeMdModal()
+      overlays.closeAll()
     }
   })
 

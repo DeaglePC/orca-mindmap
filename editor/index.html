@@ -48,7 +48,7 @@
 
         <div class="mm-toolbar-group">
           <div class="mm-popover-anchor">
-            <button id="btn-ai-menu" class="mm-btn mm-btn-ai" title="AI Collaborate & One-Click Beautify">
+            <button id="btn-ai-menu" type="button" class="mm-btn mm-btn-ai" title="AI Collaborate & One-Click Beautify" aria-haspopup="true" aria-expanded="false" aria-controls="popover-ai">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 19l-1.9-6.4L4 10.7l6.1-1.9z"/></svg>
               <span>AI Collaborate</span>
             </button>
@@ -108,13 +108,13 @@
             </div>
           </div>
 
-          <button id="btn-import-md" class="mm-btn" title="Import Markdown Outline">
+          <button id="btn-import-md" type="button" class="mm-btn" title="Import Markdown Outline" aria-haspopup="dialog" aria-controls="modal-markdown">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             <span>Import MD</span>
           </button>
 
           <div class="mm-popover-anchor">
-            <button id="btn-export-menu" class="mm-btn" title="Export Mind Map">
+            <button id="btn-export-menu" type="button" class="mm-btn" title="Export Mind Map" aria-haspopup="true" aria-expanded="false" aria-controls="popover-export">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>Export</span>
             </button>
@@ -143,7 +143,7 @@
             </div>
           </div>
 
-          <button id="btn-toggle-inspector" class="mm-btn mm-icon-btn" title="Toggle Node Inspector" aria-label="Toggle Inspector">
+          <button id="btn-toggle-inspector" type="button" class="mm-btn mm-icon-btn" title="Toggle Node Inspector" aria-label="Toggle Inspector" aria-pressed="true" aria-controls="inspector">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
           </button>
         </div>

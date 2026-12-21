@@ -46,6 +46,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .mm-sr-only {
   position: absolute;
   width: 1px;
@@ -249,6 +253,9 @@ body {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
   background: var(--mm-ui-popover);
   color: var(--mm-ui-popover-fg);
   border: 1px solid var(--mm-ui-border);
@@ -258,12 +265,16 @@ body {
   padding: 12px;
 }
 
+.mm-popover[hidden] {
+  display: none !important;
+}
+
 .mm-popover-ai {
-  width: 348px;
+  width: min(348px, calc(100vw - 16px));
 }
 
 .mm-popover-export {
-  width: 256px;
+  width: min(256px, calc(100vw - 16px));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -885,11 +896,13 @@ body {
 }
 
 .mm-modal-backdrop[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .mm-modal {
   width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background: var(--mm-ui-popover);
   color: var(--mm-ui-popover-fg);
   border: 1px solid var(--mm-ui-border);

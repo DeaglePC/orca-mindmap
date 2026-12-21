@@ -2,6 +2,20 @@
 
 All notable changes to **MindMap Studio** (`mindmap-studio`) are documented here.
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+- Fixed **Export Mind Map** popover (`#popover-export`) always rendering visible on load and refusing to hide because `.mm-popover-export { display: flex; }` overrode the browser UA `[hidden]` rule. Added global `[hidden] { display: none !important; }` and explicit `.mm-popover[hidden]` / `.mm-modal-backdrop[hidden]` safeguards in `editor/styles.css`.
+- Audited and unified all editor popovers (`#popover-ai`, `#popover-export`) and modals (`#modal-markdown`) via `editor/overlays.ts`:
+  - Guaranteed hidden-by-default initial state and synchronized `aria-expanded` / `aria-pressed` attributes.
+  - Enforced mutual exclusion across popovers and modals so opening one cleanly closes any other.
+  - Fixed outside-click dismissal when clicking canvas nodes or trigger child SVG/span icons via capture-phase document `mousedown` + `click` handling.
+  - Fixed `Escape` dismissal when focus is inside the Import Markdown textarea or the AI Custom Instruction input, and added click-on-backdrop dismissal for the Import Markdown modal.
+  - Added viewport boundary clamping and scroll limits (`max-width`, `max-height`, dynamic horizontal clamping) so popovers and modals stay within narrow or short Orca panes.
+
+### Tests
+- Added `tests/overlays.test.ts` regression suite verifying CSS `[hidden]` enforcement, HTML initial-hidden attributes, trigger toggling, mutual exclusion, outside click / backdrop dismissal, `Escape` handling, and viewport clamping.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
