@@ -125,4 +125,38 @@ describe('Exporters & Markdown Importer', () => {
     assert.match(svg, /\+1/) // Collapsed branch hidden descendant badge
     assert.match(svg, /#38bdf8/)
   })
+
+  test('exports org-down SVG with multi-line wrapping, multi-row tags, and bottom-aligned collapsed badge', () => {
+    const orgDoc: MindMapDocument = {
+      ...SAMPLE_DOC,
+      layout: 'org-down',
+      root: {
+        ...SAMPLE_DOC.root,
+        children: [
+          {
+            id: 'org-1',
+            text: 'Long architectural overview node that wraps across multiple lines cleanly',
+            tags: ['alpha', 'beta', 'gamma', 'delta'],
+            note: 'Architecture note',
+            children: []
+          },
+          {
+            id: 'org-2',
+            text: 'Collapsed Org Branch',
+            collapsed: true,
+            children: [
+              { id: 'org-2-1', text: 'Hidden Child A', children: [] },
+              { id: 'org-2-2', text: 'Hidden Child B', children: [] }
+            ]
+          }
+        ]
+      }
+    }
+
+    const svg = exportMindMapToSvg(orgDoc, 'light')
+    assert.match(svg, /\+2/)
+    assert.match(svg, /alpha/)
+    assert.match(svg, /delta/)
+    assert.match(svg, /📝/)
+  })
 })

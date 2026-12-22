@@ -3,6 +3,29 @@ import { resolveThemePalette } from './themes.ts'
 
 export type BranchSide = 'center' | 'left' | 'right' | 'down'
 
+export interface NodeStyleMetrics {
+  fontSize: number
+  fontWeight: number
+  lineHeight: number
+  padX: number
+  padY: number
+  /** Visual CSS/SVG border stroke width on each side. */
+  borderWidth: number
+  /** Conservative total horizontal/vertical border-box consumption (both sides combined). */
+  borderBoxExtra: number
+  borderRadius: number
+  minWidth: number
+  /** Horizontal width reserved for leading emoji icon + flex gap. */
+  iconSlotWidth: number
+  /** Horizontal width reserved for trailing note indicator + flex gap. */
+  noteSlotWidth: number
+}
+
+export interface LayoutTagPill {
+  text: string
+  width: number
+}
+
 export interface LayoutNode {
   id: string
   node: MindMapNode
@@ -15,6 +38,10 @@ export interface LayoutNode {
   height: number
   lines: string[]
   fontSize: number
+  fontWeight: number
+  lineHeight: number
+  borderWidth: number
+  tagRows: LayoutTagPill[][]
   branchColor: string
   hiddenCount: number
 }
@@ -45,48 +72,190 @@ export interface LayoutResult {
   bounds: LayoutBounds
 }
 
-const H_GAP = 56
-const V_GAP = 18
-const ORG_H_GAP = 26
-const ORG_V_GAP = 54
-const MAX_NODE_WIDTH = 276
-const MIN_NODE_WIDTH = 92
+export interface TextMeasureOptions {
+  fontWeight?: number
+  fontFamily?: string
+}
+
+export type TextWidthMeasurer = (
+  text: string,
+  fontSize: number,
+  fontWeight: number,
+  fontFamily: string
+) => number
+
+export interface NodeMeasuredSize {
+  width: number
+  height: number
+}
+
+export interface ComputeLayoutOptions {
+  /** Optional real measured border-box dimensions (e.g. from DOM offsetWidth/offsetHeight) keyed by node ID. */
+  measuredSizes?: ReadonlyMap<string, NodeMeasuredSize>
+  /** Optional real font text measurer (e.g. Canvas 2D measureText with active computed font). */
+  measureText?: TextWidthMeasurer
+}
+
+const H_GAP = 60
+const V_GAP = 22
+const ORG_H_GAP = 32
+const ORG_V_GAP = 58
+const MAX_NODE_WIDTH = 288
+const TEXT_SAFETY_PX = 8
+const TAG_FONT_SIZE = 10
+const TAG_FONT_WEIGHT = 500
+const TAG_MAX_WIDTH = 96
+const TAG_PILL_HEIGHT = 18
+const TAG_GAP_X = 4
+const TAG_GAP_Y = 4
+const TAG_MARGIN_TOP = 6
+const MAX_VISIBLE_TAGS = 4
+
+export const LAYOUT_CONSTANTS = {
+  H_GAP,
+  V_GAP,
+  ORG_H_GAP,
+  ORG_V_GAP,
+  MAX_NODE_WIDTH,
+  TEXT_SAFETY_PX,
+  TAG_PILL_HEIGHT,
+  TAG_GAP_X,
+  TAG_GAP_Y,
+  TAG_MARGIN_TOP,
+  MAX_VISIBLE_TAGS
+} as const
 
 /**
- * Estimates visual pixel width of mixed CJK, Latin, digit, and emoji strings
- * without relying on DOM canvas measurement (works identically in Node & browser).
+ * Single source of truth for typography, padding, border, and accessory slot metrics
+ * shared across the layout engine, live HTML editor, and standalone SVG exporter.
  */
-export function estimateTextWidth(text: string, fontSize: number): number {
+export function getNodeMetrics(depth: number): NodeStyleMetrics {
+  if (depth === 0) {
+    return {
+      fontSize: 17,
+      fontWeight: 700,
+      lineHeight: 25,
+      padX: 22,
+      padY: 14,
+      borderWidth: 2,
+      borderBoxExtra: 4,
+      borderRadius: 16,
+      minWidth: 152,
+      iconSlotWidth: 31,
+      noteSlotWidth: 22
+    }
+  }
+  if (depth === 1) {
+    return {
+      fontSize: 14,
+      fontWeight: 600,
+      lineHeight: 21,
+      padX: 16,
+      padY: 10,
+      borderWidth: 2,
+      borderBoxExtra: 4,
+      borderRadius: 12,
+      minWidth: 104,
+      iconSlotWidth: 27,
+      noteSlotWidth: 22
+    }
+  }
+  return {
+    fontSize: 13,
+    fontWeight: 500,
+    lineHeight: 19,
+    padX: 13,
+    padY: 8,
+    borderWidth: 1.5,
+    // 1.5px borders can snap to 2px on 1x displays (Windows/Linux), so reserve 4px conservatively.
+    borderBoxExtra: 4,
+    borderRadius: 10,
+    minWidth: 96,
+    iconSlotWidth: 25,
+    noteSlotWidth: 22
+  }
+}
+
+function isMonospaceFont(fontFamily?: string): boolean {
+  if (!fontFamily) return false
+  return /\bmonospace\b|\bconsolas\b|\bmenlo\b|\bmonaco\b|\bsf mono\b|\bcourier\b/i.test(fontFamily)
+}
+
+function weightWidthMultiplier(fontWeight?: number): number {
+  if (!fontWeight || fontWeight <= 450) return 1.0
+  if (fontWeight >= 700) return 1.08
+  if (fontWeight >= 600) return 1.05
+  return 1.02
+}
+
+/**
+ * Estimates conservative visual pixel width of mixed CJK, Latin, digit, and emoji strings
+ * across macOS (SF Pro / PingFang SC) and Windows (Segoe UI / Microsoft YaHei) system fonts
+ * without requiring DOM canvas measurement.
+ */
+export function estimateTextWidth(
+  text: string,
+  fontSize: number,
+  options?: TextMeasureOptions
+): number {
+  const mono = isMonospaceFont(options?.fontFamily)
+  const weightMul = weightWidthMultiplier(options?.fontWeight)
   let width = 0
+
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0
-    if (code >= 0x1f300) {
-      // Emoji
-      width += fontSize * 1.15
+    if (code >= 0x1f000 || (code >= 0x2600 && code <= 0x27bf)) {
+      // Emoji & pictographs
+      width += fontSize * 1.25
     } else if (
       (code >= 0x2e80 && code <= 0x9fff) ||
       (code >= 0xac00 && code <= 0xd7af) ||
       (code >= 0xf900 && code <= 0xfaff) ||
       (code >= 0xff00 && code <= 0xffef)
     ) {
-      // CJK & fullwidth punctuation
-      width += fontSize * 1.02
-    } else if (ch === 'i' || ch === 'l' || ch === 'I' || ch === '1' || ch === '.' || ch === ',') {
-      width += fontSize * 0.36
-    } else if (ch === 'm' || ch === 'w' || ch === 'M' || ch === 'W') {
-      width += fontSize * 0.82
+      // CJK, Hangul, and fullwidth punctuation
+      width += fontSize * 1.06
+    } else if (mono) {
+      width += fontSize * 0.64
+    } else if (
+      ch === 'i' ||
+      ch === 'l' ||
+      ch === 'I' ||
+      ch === 'j' ||
+      ch === '!' ||
+      ch === '|' ||
+      ch === '.' ||
+      ch === ',' ||
+      ch === ':' ||
+      ch === ';' ||
+      ch === "'" ||
+      ch === '`'
+    ) {
+      width += fontSize * 0.4
     } else if (ch === ' ') {
-      width += fontSize * 0.32
+      width += fontSize * 0.34
+    } else if (ch === 'm' || ch === 'w' || ch === 'M' || ch === 'W' || ch === '@' || ch === '%') {
+      width += fontSize * 0.9
     } else if (code >= 65 && code <= 90) {
-      width += fontSize * 0.68
+      width += fontSize * 0.74
+    } else if (code >= 48 && code <= 57) {
+      width += fontSize * 0.62
     } else {
-      width += fontSize * 0.57
+      width += fontSize * 0.62
     }
   }
-  return width
+
+  return width * weightMul
 }
 
-export function wrapNodeText(text: string, fontSize: number, maxContentWidth: number): string[] {
+export function wrapNodeText(
+  text: string,
+  fontSize: number,
+  maxContentWidth: number,
+  options?: TextMeasureOptions & { measure?: (segment: string) => number }
+): string[] {
+  const measure =
+    options?.measure ?? ((segment: string) => estimateTextWidth(segment, fontSize, options))
   const clean = text.replace(/\r\n/g, '\n').trim() || 'Untitled'
   const paragraphs = clean.split('\n')
   const lines: string[] = []
@@ -96,25 +265,41 @@ export function wrapNodeText(text: string, fontSize: number, maxContentWidth: nu
       lines.push('')
       continue
     }
-    if (estimateTextWidth(para, fontSize) <= maxContentWidth) {
+    if (measure(para) <= maxContentWidth) {
       lines.push(para)
       continue
     }
 
-    // Break nicely across spaces and CJK character boundaries
+    // Match CSS `overflow-wrap: break-word`: prefer breaking on any earlier space
+    // before splitting mid-word, while allowing clean character breaks in CJK strings.
     let current = ''
     for (const ch of para) {
       const candidate = current + ch
-      if (estimateTextWidth(candidate, fontSize) > maxContentWidth && current.length > 0) {
-        // Try breaking on last space for Latin phrases
-        const lastSpace = current.lastIndexOf(' ')
-        if (lastSpace > current.length * 0.45) {
-          lines.push(current.slice(0, lastSpace).trimEnd())
-          current = current.slice(lastSpace + 1) + ch
-        } else {
+      if (measure(candidate) > maxContentWidth && current.length > 0) {
+        if (ch === ' ') {
           lines.push(current.trimEnd())
-          current = ch === ' ' ? '' : ch
+          current = ''
+          continue
         }
+        const lastSpace = current.lastIndexOf(' ')
+        if (lastSpace > 0) {
+          const head = current.slice(0, lastSpace).trimEnd()
+          const tail = current.slice(lastSpace + 1) + ch
+          if (head.length > 0) {
+            lines.push(head)
+            // If tail itself is still too wide (single ultra-long word), continue wrapping it
+            if (measure(tail) > maxContentWidth && tail.length > 1) {
+              current = tail.slice(0, -1)
+              lines.push(current)
+              current = ch
+            } else {
+              current = tail
+            }
+            continue
+          }
+        }
+        lines.push(current.trimEnd())
+        current = ch
       } else {
         current = candidate
       }
@@ -127,6 +312,49 @@ export function wrapNodeText(text: string, fontSize: number, maxContentWidth: nu
   return lines.length > 0 ? lines : ['Untitled']
 }
 
+function layoutTagRows(
+  tags: readonly string[] | undefined,
+  maxRowWidth: number,
+  measureSegment: (text: string, fontSize: number, fontWeight: number) => number
+): { rows: LayoutTagPill[][]; maxWidth: number; totalHeight: number } {
+  if (!tags || tags.length === 0) {
+    return { rows: [], maxWidth: 0, totalHeight: 0 }
+  }
+
+  const visible = tags.slice(0, MAX_VISIBLE_TAGS)
+  const rows: LayoutTagPill[][] = []
+  let currentRow: LayoutTagPill[] = []
+  let currentWidth = 0
+  let maxWidth = 0
+
+  for (const tag of visible) {
+    const rawW = measureSegment(tag, TAG_FONT_SIZE, TAG_FONT_WEIGHT) + 14
+    const pillWidth = Math.ceil(Math.max(26, Math.min(TAG_MAX_WIDTH, rawW)))
+
+    if (currentRow.length > 0 && currentWidth + TAG_GAP_X + pillWidth > maxRowWidth) {
+      rows.push(currentRow)
+      maxWidth = Math.max(maxWidth, currentWidth)
+      currentRow = [{ text: tag, width: pillWidth }]
+      currentWidth = pillWidth
+    } else {
+      currentRow.push({ text: tag, width: pillWidth })
+      currentWidth = currentRow.length === 1 ? pillWidth : currentWidth + TAG_GAP_X + pillWidth
+    }
+  }
+
+  if (currentRow.length > 0) {
+    rows.push(currentRow)
+    maxWidth = Math.max(maxWidth, currentWidth)
+  }
+
+  const totalHeight =
+    rows.length === 0
+      ? 0
+      : TAG_MARGIN_TOP + rows.length * TAG_PILL_HEIGHT + (rows.length - 1) * TAG_GAP_Y
+
+  return { rows, maxWidth, totalHeight }
+}
+
 interface MeasuredNode {
   node: MindMapNode
   depth: number
@@ -134,6 +362,10 @@ interface MeasuredNode {
   height: number
   lines: string[]
   fontSize: number
+  fontWeight: number
+  lineHeight: number
+  borderWidth: number
+  tagRows: LayoutTagPill[][]
   branchColor: string
   hiddenCount: number
   visibleChildren: MeasuredNode[]
@@ -145,7 +377,9 @@ function measureTree(
   node: MindMapNode,
   depth: number,
   inheritedColor: string,
-  branchPalette: readonly string[]
+  branchPalette: readonly string[],
+  fontFamily: string,
+  options?: ComputeLayoutOptions
 ): MeasuredNode {
   const branchColor =
     depth === 0
@@ -154,26 +388,53 @@ function measureTree(
         ? node.color.trim()
         : inheritedColor
 
-  const fontSize = depth === 0 ? 17 : depth === 1 ? 14 : 13
-  const padX = depth === 0 ? 22 : depth === 1 ? 16 : 13
-  const padY = depth === 0 ? 14 : depth === 1 ? 10 : 8
-  const iconExtra = node.icon ? 24 : 0
-  const noteExtra = node.note ? 16 : 0
-  const maxTextW = MAX_NODE_WIDTH - padX * 2 - iconExtra - noteExtra
+  const metrics = getNodeMetrics(depth)
+  const measureSegment = (text: string, fontSize: number, fontWeight: number): number => {
+    const estimated = estimateTextWidth(text, fontSize, { fontWeight, fontFamily })
+    if (!options?.measureText) return estimated
+    const actual = options.measureText(text, fontSize, fontWeight, fontFamily)
+    if (!Number.isFinite(actual) || actual <= 0) return estimated
+    // Use actual browser font measurement when available; never under-report versus actual glyphs.
+    return actual
+  }
 
-  const lines = wrapNodeText(node.text, fontSize, Math.max(80, maxTextW))
-  const widestLine = lines.reduce((acc, line) => Math.max(acc, estimateTextWidth(line, fontSize)), 0)
+  const chromeX = metrics.padX * 2 + metrics.borderBoxExtra
+  const chromeY = metrics.padY * 2 + metrics.borderBoxExtra
+  const iconExtra = node.icon ? metrics.iconSlotWidth : 0
+  const noteExtra = node.note ? metrics.noteSlotWidth : 0
+  const maxInnerWidth = MAX_NODE_WIDTH - chromeX
+  const maxTextW = Math.max(84, maxInnerWidth - iconExtra - noteExtra - TEXT_SAFETY_PX)
 
-  const tagRowHeight = node.tags && node.tags.length > 0 ? 20 : 0
-  const tagsWidth =
-    node.tags && node.tags.length > 0
-      ? node.tags.reduce((acc, t) => acc + estimateTextWidth(t, 10.5) + 18, 0)
-      : 0
+  const lines = wrapNodeText(node.text, metrics.fontSize, maxTextW, {
+    fontWeight: metrics.fontWeight,
+    fontFamily,
+    measure: (segment) => measureSegment(segment, metrics.fontSize, metrics.fontWeight)
+  })
+  const widestLine = lines.reduce(
+    (acc, line) => Math.max(acc, measureSegment(line, metrics.fontSize, metrics.fontWeight)),
+    0
+  )
 
-  const contentW = Math.max(widestLine + iconExtra + noteExtra, Math.min(tagsWidth, MAX_NODE_WIDTH - padX * 2))
-  const width = Math.ceil(Math.max(depth === 0 ? 148 : MIN_NODE_WIDTH, Math.min(MAX_NODE_WIDTH, contentW + padX * 2)))
-  const lineHeight = Math.round(fontSize * 1.42)
-  const height = Math.ceil(lines.length * lineHeight + padY * 2 + tagRowHeight)
+  const tagsLayout = layoutTagRows(node.tags, maxInnerWidth, measureSegment)
+
+  const textRowW = widestLine + TEXT_SAFETY_PX + iconExtra + noteExtra
+  const contentW = Math.max(textRowW, Math.min(tagsLayout.maxWidth, maxInnerWidth))
+  const estimatedWidth = Math.ceil(
+    Math.max(metrics.minWidth, Math.min(MAX_NODE_WIDTH, contentW + chromeX))
+  )
+  const estimatedHeight = Math.ceil(
+    lines.length * metrics.lineHeight + chromeY + tagsLayout.totalHeight
+  )
+
+  const measuredOverride = options?.measuredSizes?.get(node.id)
+  const width =
+    measuredOverride && measuredOverride.width > 0
+      ? Math.max(estimatedWidth, Math.ceil(measuredOverride.width))
+      : estimatedWidth
+  const height =
+    measuredOverride && measuredOverride.height > 0
+      ? Math.max(estimatedHeight, Math.ceil(measuredOverride.height))
+      : estimatedHeight
 
   const isCollapsed = Boolean(node.collapsed && node.children.length > 0)
   const hiddenCount = isCollapsed ? countDescendants(node) : 0
@@ -185,7 +446,7 @@ function measureTree(
           depth === 0
             ? child.color || branchPalette[idx % branchPalette.length]
             : branchColor
-        return measureTree(child, depth + 1, childColor, branchPalette)
+        return measureTree(child, depth + 1, childColor, branchPalette, fontFamily, options)
       })
 
   const childrenStackHeight =
@@ -206,7 +467,11 @@ function measureTree(
     width,
     height,
     lines,
-    fontSize,
+    fontSize: metrics.fontSize,
+    fontWeight: metrics.fontWeight,
+    lineHeight: metrics.lineHeight,
+    borderWidth: metrics.borderWidth,
+    tagRows: tagsLayout.rows,
     branchColor,
     hiddenCount,
     visibleChildren,
@@ -264,6 +529,10 @@ function placeHorizontalSubtree(
     height: measured.height,
     lines: measured.lines,
     fontSize: measured.fontSize,
+    fontWeight: measured.fontWeight,
+    lineHeight: measured.lineHeight,
+    borderWidth: measured.borderWidth,
+    tagRows: measured.tagRows,
     branchColor: measured.branchColor,
     hiddenCount: measured.hiddenCount
   }
@@ -319,6 +588,10 @@ function placeOrgSubtree(
     height: measured.height,
     lines: measured.lines,
     fontSize: measured.fontSize,
+    fontWeight: measured.fontWeight,
+    lineHeight: measured.lineHeight,
+    borderWidth: measured.borderWidth,
+    tagRows: measured.tagRows,
     branchColor: measured.branchColor,
     hiddenCount: measured.hiddenCount
   }
@@ -352,10 +625,18 @@ function placeOrgSubtree(
 
 export function computeLayout(
   doc: MindMapDocument,
-  colorScheme: 'light' | 'dark' = 'dark'
+  colorScheme: 'light' | 'dark' = 'dark',
+  options?: ComputeLayoutOptions
 ): LayoutResult {
   const palette = resolveThemePalette(doc.theme, colorScheme)
-  const measuredRoot = measureTree(doc.root, 0, palette.rootBg, palette.branchColors)
+  const measuredRoot = measureTree(
+    doc.root,
+    0,
+    palette.rootBg,
+    palette.branchColors,
+    palette.fontFamily,
+    options
+  )
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
 
@@ -374,6 +655,10 @@ export function computeLayout(
       height: measuredRoot.height,
       lines: measuredRoot.lines,
       fontSize: measuredRoot.fontSize,
+      fontWeight: measuredRoot.fontWeight,
+      lineHeight: measuredRoot.lineHeight,
+      borderWidth: measuredRoot.borderWidth,
+      tagRows: measuredRoot.tagRows,
       branchColor: palette.rootBg,
       hiddenCount: measuredRoot.hiddenCount
     }
@@ -413,6 +698,10 @@ export function computeLayout(
       height: measuredRoot.height,
       lines: measuredRoot.lines,
       fontSize: measuredRoot.fontSize,
+      fontWeight: measuredRoot.fontWeight,
+      lineHeight: measuredRoot.lineHeight,
+      borderWidth: measuredRoot.borderWidth,
+      tagRows: measuredRoot.tagRows,
       branchColor: palette.rootBg,
       hiddenCount: measuredRoot.hiddenCount
     }

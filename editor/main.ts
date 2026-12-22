@@ -6,7 +6,15 @@ import {
   exportMindMapToSvg,
   exportMindMapToXMind
 } from '../src/core/exporters.ts'
-import { computeLayout, type LayoutNode, type LayoutResult } from '../src/core/layout.ts'
+import {
+  computeLayout,
+  estimateTextWidth,
+  getNodeMetrics,
+  type LayoutNode,
+  type LayoutResult,
+  type NodeMeasuredSize,
+  type TextWidthMeasurer
+} from '../src/core/layout.ts'
 import { importMarkdownAsDocument, parseMarkdownOutline } from '../src/core/markdown.ts'
 import {
   addChildNode,
@@ -272,6 +280,52 @@ async function main(): Promise<void> {
     }
   }
 
+  const measureCanvas = document.createElement('canvas')
+  const measureCtx = measureCanvas.getContext('2d')
+
+  function createActiveTextMeasurer(): TextWidthMeasurer {
+    const computedFont = window.getComputedStyle(viewportEl).fontFamily
+    return (text, fontSize, fontWeight, fallbackFontFamily) => {
+      const estimated = estimateTextWidth(text, fontSize, {
+        fontWeight,
+        fontFamily: computedFont || fallbackFontFamily
+      })
+      if (!measureCtx) return estimated
+      const activeFamily = computedFont || fallbackFontFamily
+      measureCtx.font = `${fontWeight} ${fontSize}px ${activeFamily}`
+      const actual = measureCtx.measureText(text).width
+      if (!Number.isFinite(actual) || actual <= 0) return estimated
+      return actual
+    }
+  }
+
+  function renderEdges(layout: LayoutResult): void {
+    edgesSvgEl.innerHTML = layout.edges
+      .map(
+        (edge) =>
+          `<path d="${edge.path}" fill="none" stroke="${edge.color}" stroke-width="${edge.strokeWidth}" stroke-linecap="round" opacity="0.88" />`
+      )
+      .join('')
+  }
+
+  function applyNodeGeometry(el: HTMLDivElement, item: LayoutNode): void {
+    const metrics = getNodeMetrics(item.depth)
+    el.style.left = `${item.x}px`
+    el.style.top = `${item.y}px`
+    el.style.width = `${item.width}px`
+    el.style.minHeight = `${item.height}px`
+    el.style.padding = `${metrics.padY}px ${metrics.padX}px`
+    el.style.fontSize = `${item.fontSize}px`
+    el.style.fontWeight = `${item.fontWeight}`
+
+    const collapseBtn = el.querySelector<HTMLButtonElement>('.mm-collapse-btn')
+    if (collapseBtn) {
+      const sideClass =
+        item.side === 'left' ? 'side-left' : item.side === 'down' ? 'side-down' : 'side-right'
+      collapseBtn.className = `mm-collapse-btn ${sideClass}`
+    }
+  }
+
   function render(): void {
     const doc = history.value
     applyThemeVars()
@@ -285,7 +339,8 @@ async function main(): Promise<void> {
       selectedId = doc.root.id
     }
 
-    currentLayout = computeLayout(doc, colorScheme)
+    const measureText = createActiveTextMeasurer()
+    currentLayout = computeLayout(doc, colorScheme, { measureText })
     searchMatches = searchQuery.trim() ? searchNodes(doc.root, searchQuery) : new Set<string>()
 
     if (searchQuery.trim()) {
@@ -299,20 +354,44 @@ async function main(): Promise<void> {
 
     statusNodesEl.textContent = `${countNodes(doc.root)} nodes`
 
-    // Render SVG edges
-    edgesSvgEl.innerHTML = currentLayout.edges
-      .map(
-        (edge) =>
-          `<path d="${edge.path}" fill="none" stroke="${edge.color}" stroke-width="${edge.strokeWidth}" stroke-linecap="round" opacity="0.88" />`
-      )
-      .join('')
-
-    // Render HTML nodes
+    // Pass 1: render edges and DOM nodes
+    renderEdges(currentLayout)
     nodesLayerEl.innerHTML = ''
     const hasSearch = searchQuery.trim().length > 0
+    const renderedElements = new Map<string, HTMLDivElement>()
 
     for (const item of currentLayout.nodes) {
-      nodesLayerEl.appendChild(createNodeElement(item, hasSearch))
+      const nodeEl = createNodeElement(item, hasSearch)
+      renderedElements.set(item.id, nodeEl)
+      nodesLayerEl.appendChild(nodeEl)
+    }
+
+    // Pass 2 (synchronous DOM reconciliation): measure real rendered border-box dimensions
+    // (offsetWidth/offsetHeight are in unscaled stage coordinates, unaffected by CSS zoom or
+    // absolutely-positioned collapse pills). If any OS font/emoji/tag wrap pushed a node taller
+    // or wider than Pass 1 predicted, re-run layout with real measured sizes and reposition in place.
+    const measuredSizes = new Map<string, NodeMeasuredSize>()
+    let needsRelayout = false
+    for (const item of currentLayout.nodes) {
+      const el = renderedElements.get(item.id)
+      if (!el) continue
+      const actualW = Math.ceil(el.offsetWidth)
+      const actualH = Math.ceil(el.offsetHeight)
+      if (actualW > 0 && actualH > 0) {
+        measuredSizes.set(item.id, { width: actualW, height: actualH })
+        if (actualW > item.width || actualH > item.height) {
+          needsRelayout = true
+        }
+      }
+    }
+
+    if (needsRelayout) {
+      currentLayout = computeLayout(doc, colorScheme, { measureText, measuredSizes })
+      renderEdges(currentLayout)
+      for (const item of currentLayout.nodes) {
+        const el = renderedElements.get(item.id)
+        if (el) applyNodeGeometry(el, item)
+      }
     }
 
     applyCameraTransform()
@@ -332,15 +411,7 @@ async function main(): Promise<void> {
       else el.classList.add('is-dimmed')
     }
 
-    const padX = item.depth === 0 ? 22 : item.depth === 1 ? 16 : 13
-    const padY = item.depth === 0 ? 14 : item.depth === 1 ? 10 : 8
-    el.style.left = `${item.x}px`
-    el.style.top = `${item.y}px`
-    el.style.width = `${item.width}px`
-    el.style.minHeight = `${item.height}px`
-    el.style.padding = `${padY}px ${padX}px`
-    el.style.fontSize = `${item.fontSize}px`
-    el.style.fontWeight = item.depth === 0 ? '700' : item.depth === 1 ? '600' : '500'
+    applyNodeGeometry(el, item)
 
     if (item.depth === 1) {
       el.style.borderColor = item.branchColor
@@ -405,6 +476,7 @@ async function main(): Promise<void> {
     } else {
       const textEl = document.createElement('span')
       textEl.className = 'mm-node-text'
+      textEl.style.lineHeight = `${item.lineHeight}px`
       textEl.textContent = item.node.text
       row.appendChild(textEl)
     }
@@ -1052,6 +1124,11 @@ async function main(): Promise<void> {
   // Initial render & fit
   render()
   window.requestAnimationFrame(() => fitToView())
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => {
+      if (!editingNodeId) render()
+    })
+  }
 }
 
 void main()

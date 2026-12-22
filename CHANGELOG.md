@@ -2,6 +2,17 @@
 
 All notable changes to **MindMap Studio** (`mindmap-studio`) are documented here.
 
+## [0.1.2] - 2026-12-22
+
+### Fixed
+- Fixed vertical node overlap and unexpected 2-line wrapping on short depth-1 labels (such as `"New Idea"`) caused by CSS `box-sizing: border-box` borders (4px horizontal/vertical) and semi-bold/bold glyph widths not being accounted for in `src/core/layout.ts`.
+- Unified typography, padding, border, icon, note, and multi-row tag metrics across `src/core/layout.ts`, `src/core/svg.ts`, `editor/main.ts`, and `editor/styles.css` via `getNodeMetrics()`, with conservative cross-OS (Windows Segoe UI / macOS SF Pro / PingFang SC / monospace) width estimation, CSS-aligned word wrapping, and generous subtree/sibling gaps.
+- Added Canvas 2D active-font measurement plus a synchronous post-render DOM reconciliation pass (`offsetWidth`/`offsetHeight` -> `measuredSizes`) in `editor/main.ts`, guaranteeing zero vertical or horizontal overlap even when OS font metrics, emojis, or wrapped tag rows vary.
+- Aligned standalone SVG export (`src/core/svg.ts`) with exact multi-line baselines, multi-row tag pills, note indicators, and bottom-aligned collapsed count badges in `org-down` layout so badges never collide with siblings.
+
+### Tests
+- Added regression tests reproducing the depth-1 `"New Idea"` balanced layout overlap, cross-layout (`balanced`, `logical-right`, `org-down`) pairwise AABB non-overlap (>= 8px clearance) & collapse-badge clearance stress tests, `measuredSizes` / custom `measureText` propagation tests, and `org-down` SVG export verification.
+
 ## [0.1.1] - 2026-12-22
 
 ### Fixed

@@ -1,4 +1,4 @@
-import { computeLayout } from './layout.ts'
+import { computeLayout, getNodeMetrics, LAYOUT_CONSTANTS } from './layout.ts'
 import type { MindMapDocument } from './schema.ts'
 import { resolveThemePalette } from './themes.ts'
 
@@ -13,7 +13,8 @@ function escapeXml(text: string): string {
 
 /**
  * Generates a standalone, self-contained SVG string with resolved hex colors,
- * clean viewBox, dot grid, curved Bezier branches, icons, tags, and notes badges.
+ * clean viewBox, dot grid, curved Bezier branches, icons, wrapped multi-line text,
+ * multi-row tags, notes indicators, and collapsed branch count badges.
  * Opens cleanly in browsers, Figma, Illustrator, and renders to 2x PNG via Canvas.
  */
 export function exportMindMapToSvg(
@@ -61,18 +62,16 @@ export function exportMindMapToSvg(
   for (const item of layout.nodes) {
     const isRoot = item.depth === 0
     const isPrimary = item.depth === 1
-    const radius = isRoot ? 16 : isPrimary ? 12 : 9
+    const metrics = getNodeMetrics(item.depth)
     const fill = isRoot ? palette.rootBg : palette.nodeBg
     const stroke = isRoot ? palette.rootBorder : isPrimary ? item.branchColor : palette.nodeBorder
-    const strokeWidth = isRoot ? 2.2 : isPrimary ? 2 : 1.3
     const textColor = isRoot ? palette.rootText : palette.nodeText
-    const padX = isRoot ? 22 : isPrimary ? 16 : 13
-    const padY = isRoot ? 14 : isPrimary ? 10 : 8
-    const lineHeight = Math.round(item.fontSize * 1.42)
+    const insetX = metrics.borderWidth + metrics.padX
+    const insetY = metrics.borderWidth + metrics.padY
 
     parts.push(`<g data-node-id="${escapeXml(item.id)}">`)
     parts.push(
-      `<rect x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" width="${item.width}" height="${item.height}" rx="${radius}" ry="${radius}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${strokeWidth}" filter="url(#mm-shadow)" />`
+      `<rect x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" width="${item.width}" height="${item.height}" rx="${metrics.borderRadius}" ry="${metrics.borderRadius}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${metrics.borderWidth}" filter="url(#mm-shadow)" />`
     )
 
     // Left accent bar for deeper nodes (depth >= 2)
@@ -82,45 +81,67 @@ export function exportMindMapToSvg(
       )
     }
 
-    let textStartX = item.x + padX
+    let textStartX = item.x + insetX
+    const firstLineBaselineY = item.y + insetY + item.fontSize * 0.88
     if (item.node.icon) {
-      const iconY = item.y + padY + item.fontSize * 0.92
       parts.push(
-        `<text x="${textStartX.toFixed(1)}" y="${iconY.toFixed(1)}" font-size="${item.fontSize + 1}">${escapeXml(item.node.icon)}</text>`
+        `<text x="${textStartX.toFixed(1)}" y="${firstLineBaselineY.toFixed(1)}" font-size="${item.fontSize + 1}">${escapeXml(item.node.icon)}</text>`
       )
-      textStartX += 24
+      textStartX += metrics.iconSlotWidth
     }
 
-    // Text lines
-    const fontWeight = isRoot ? 700 : isPrimary ? 600 : 500
+    // Wrapped text lines
     for (let i = 0; i < item.lines.length; i++) {
-      const ly = item.y + padY + item.fontSize * 0.92 + i * lineHeight
+      const ly = firstLineBaselineY + i * item.lineHeight
       parts.push(
-        `<text x="${textStartX.toFixed(1)}" y="${ly.toFixed(1)}" fill="${escapeXml(textColor)}" font-size="${item.fontSize}" font-weight="${fontWeight}">${escapeXml(item.lines[i])}</text>`
+        `<text x="${textStartX.toFixed(1)}" y="${ly.toFixed(1)}" fill="${escapeXml(textColor)}" font-size="${item.fontSize}" font-weight="${item.fontWeight}">${escapeXml(item.lines[i])}</text>`
       )
     }
 
-    // Tags row
-    if (item.node.tags && item.node.tags.length > 0) {
-      let tagX = item.x + padX
-      const tagY = item.y + item.height - 20
-      for (const tag of item.node.tags.slice(0, 4)) {
-        const tagW = Math.max(30, Math.min(90, tag.length * 7.5 + 14))
-        if (tagX + tagW > item.x + item.width - 8) break
-        parts.push(
-          `<rect x="${tagX.toFixed(1)}" y="${tagY.toFixed(1)}" width="${tagW.toFixed(1)}" height="15" rx="7.5" fill="${escapeXml(palette.badgeBg)}" />`
-        )
-        parts.push(
-          `<text x="${(tagX + 7).toFixed(1)}" y="${(tagY + 11).toFixed(1)}" fill="${escapeXml(palette.badgeText)}" font-size="10" font-weight="500">${escapeXml(tag)}</text>`
-        )
-        tagX += tagW + 5
+    // Trailing note indicator
+    if (item.node.note) {
+      const noteX = item.x + item.width - insetX - 13
+      parts.push(
+        `<text x="${noteX.toFixed(1)}" y="${firstLineBaselineY.toFixed(1)}" font-size="11" opacity="0.72">📝</text>`
+      )
+    }
+
+    // Multi-row tags (using exact rows computed by layout engine)
+    if (item.tagRows.length > 0) {
+      const tagsStartY =
+        item.y + insetY + item.lines.length * item.lineHeight + LAYOUT_CONSTANTS.TAG_MARGIN_TOP
+      const pillH = LAYOUT_CONSTANTS.TAG_PILL_HEIGHT - 2
+      for (let rowIdx = 0; rowIdx < item.tagRows.length; rowIdx++) {
+        const row = item.tagRows[rowIdx]
+        let tagX = item.x + insetX
+        const tagY =
+          tagsStartY + rowIdx * (LAYOUT_CONSTANTS.TAG_PILL_HEIGHT + LAYOUT_CONSTANTS.TAG_GAP_Y)
+        for (const pill of row) {
+          const maxAvail = item.x + item.width - insetX - tagX
+          const drawW = Math.min(pill.width, Math.max(24, maxAvail))
+          parts.push(
+            `<rect x="${tagX.toFixed(1)}" y="${tagY.toFixed(1)}" width="${drawW.toFixed(1)}" height="${pillH}" rx="${(pillH / 2).toFixed(1)}" fill="${escapeXml(palette.badgeBg)}" />`
+          )
+          parts.push(
+            `<text x="${(tagX + 6).toFixed(1)}" y="${(tagY + pillH - 4.5).toFixed(1)}" fill="${escapeXml(palette.badgeText)}" font-size="10" font-weight="500">${escapeXml(pill.text)}</text>`
+          )
+          tagX += drawW + LAYOUT_CONSTANTS.TAG_GAP_X
+        }
       }
     }
 
-    // Collapsed children count badge
+    // Collapsed children count badge (aligned cleanly with branch direction)
     if (item.hiddenCount > 0) {
-      const bx = item.side === 'left' ? item.x - 16 : item.x + item.width + 16
-      const by = item.y + item.height / 2
+      const bx =
+        item.side === 'left'
+          ? item.x - 16
+          : item.side === 'down'
+            ? item.x + item.width / 2
+            : item.x + item.width + 16
+      const by =
+        item.side === 'down'
+          ? item.y + item.height + 16
+          : item.y + item.height / 2
       parts.push(
         `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="${escapeXml(item.branchColor)}" />`
       )
